@@ -1,14 +1,14 @@
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import prisma from '@/lib/prisma'
-import { COOKIE_NAME, createSessionToken, verifySessionToken, verifySharedAuthJwt } from '@/lib/session'
+import { COOKIE_NAME, SESSION_MAX_AGE_SECONDS, createSessionToken, verifySessionToken, verifySharedAuthJwt } from '@/lib/session'
 import type { User } from '@/lib/types'
 
 const COOKIE_OPTS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
   sameSite: 'lax' as const,
-  maxAge: 60 * 60 * 24 * 7,
+  maxAge: SESSION_MAX_AGE_SECONDS,
   path: '/',
 }
 
@@ -173,7 +173,7 @@ export async function getCurrentUser(): Promise<User | null> {
   }
 
   const databaseUser = await findUserById(payload.userId)
-  if (!databaseUser) return sessionUser
+  if (!databaseUser) return null
 
   return {
     ...databaseUser,

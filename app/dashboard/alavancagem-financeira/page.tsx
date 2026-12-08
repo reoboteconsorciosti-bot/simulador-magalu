@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { NumericFormat } from 'react-number-format'
 import { calculateFinancialLeverage, formatCurrency } from '@/lib/calculations'
 import { useSharedSimulationStore } from '@/lib/store'
@@ -14,6 +14,9 @@ export default function AlavancagemFinanceiraPage() {
     contemplationMonth,
     tipoReducao,
     reducePercentage,
+    modalidade: modalidadeSimulacao,
+    lancePercent,
+    lanceBase,
     setSharedField,
   } = useSharedSimulationStore()
 
@@ -21,6 +24,14 @@ export default function AlavancagemFinanceiraPage() {
 
   const [saleGainPercent, setSaleGainPercent] = useState<number | null>(20)
   const [installmentType, setInstallmentType] = useState<string>('Meia')
+  // Modalidade local desta página, mas sincronizada a partir da Nova Simulação: quando
+  // você escolhe "Lance" em simulation.ts (Nova Simulação), essa página já acompanha e
+  // ativa "Lance" aqui também. Se você trocar a modalidade só aqui, fica só nesta página
+  // (não escreve de volta na Nova Simulação).
+  const [modalidade, setModalidade] = useState<string>(modalidadeSimulacao)
+  useEffect(() => {
+    setModalidade(modalidadeSimulacao)
+  }, [modalidadeSimulacao])
   const results = useMemo(() => {
     console.log('[PAGE - useMemo] EXECUTOU useMemo. Parametros recebidos do store:', { creditValue, months, incc, taxaTotal, saleGainPercent, installmentType, contemplationMonth, tipoReducao })
     // Valores padrão para exibir resultados mesmo com store vazia
@@ -53,11 +64,14 @@ export default function AlavancagemFinanceiraPage() {
       rentPercent: null,
       contemplationMonth: _contemplationMonth,
       tipoReducao: _tipoReducao,
-      reducePercentage
+      reducePercentage,
+      modalidade,
+      lancePercent,
+      lanceBase
     })
     console.log('[PAGE - useMemo] RETORNO calculateFinancialLeverage (totalInvested):', computedResults?.totalInvested, 'profit:', computedResults?.profit)
     return computedResults
-  }, [creditValue, months, incc, taxaTotal, saleGainPercent, installmentType, contemplationMonth, tipoReducao, reducePercentage])
+  }, [creditValue, months, incc, taxaTotal, saleGainPercent, installmentType, contemplationMonth, tipoReducao, reducePercentage, modalidade, lancePercent, lanceBase])
 
   console.log('[PAGE - RENDER] results obtidos (vou usar nos cards):', { totalInvested: results?.totalInvested, profit: results?.profit, saleValue: results?.saleValue, roi: results?.roi })
 
@@ -142,9 +156,14 @@ export default function AlavancagemFinanceiraPage() {
             {/* Modalidade */}
             <div>
               <label className="block text-sm font-bold text-muted-foreground mb-2">Modalidade</label>
-              <div className="w-full bg-background border border-border rounded-lg px-3 py-3 text-xl font-bold text-foreground">
-                Sorteio
-              </div>
+              <select
+                value={modalidade}
+                onChange={(e) => setModalidade(e.target.value)}
+                className="w-full bg-background border border-border rounded-lg px-3 py-3 text-xl font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
+              >
+                <option value="sorteio">Sorteio</option>
+                <option value="lance-embutido">Lance</option>
+              </select>
             </div>
 
             {/* Mês Contemplação */}

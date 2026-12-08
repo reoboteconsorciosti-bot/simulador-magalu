@@ -8,16 +8,20 @@ import {
   calcularPagamentosMeiaParcelaTotalAjustada,
   calcularParcelaIntegralMeiaParcela,
   calcularMeiaParcela,
+  calcularParcelaInicial,
 } from './simulation'
 import { calcularPagoImovel } from './leverage-helpers'
+import { calcularLanceSeAtivo, normalizarLanceAbatimento, normalizarLanceBase } from './lance'
 
+// Crédito contemplado = crédito corrigido pelo INCC até a contemplação − valor do lance (se houver)
 export function calculoCreditoContempladoPatrimonial(
   credito: number,
   mesContemplacao: number,
-  incc: number
+  incc: number,
+  valorLance: number = 0
 ): number {
-  if (!credito || !mesContemplacao || mesContemplacao <= 0) return credito
-  
+  if (!credito || !mesContemplacao || mesContemplacao <= 0) return Math.max(0, credito - valorLance)
+
   let creditoCorrigido = credito
   const maxMeses = Math.min(mesContemplacao, 1000) // Limita para evitar loops infinitos
 
@@ -27,7 +31,7 @@ export function calculoCreditoContempladoPatrimonial(
     }
   }
 
-  return creditoCorrigido
+  return Math.max(0, creditoCorrigido - valorLance)
 }
 
 export function calcularInccPatrimonial(
@@ -106,14 +110,28 @@ function calcularRendaPassivaFinal(
 export function calculatePatrimonialLeverage(
   input: LeveragePatrimonialInput
 ): LeveragePatrimonialResult {
-  const { creditValue, months, rentPercent, correctionIncc, rentIgpPercent, currentMonth, taxaTotal, contemplationMonth, incc, tipoReducao, reducePercentage } = input
+  const { creditValue, months, rentPercent, correctionIncc, rentIgpPercent, currentMonth, taxaTotal, contemplationMonth, incc, tipoReducao, reducePercentage, modalidade, lancePercent, lanceBase, lanceAbatimento } = input
   
   // Monthly installment
   const monthlyInstallment = calculateMonthlyInstallment(creditValue, months)
   
-  // Credit Contemplado (usando o INCC da simulação)
-  const creditContemplado = incc !== undefined ? calculoCreditoContempladoPatrimonial(creditValue, contemplationMonth, incc) : creditValue
-  
+  // Modalidade Lance: novo prazo restante / nova parcela conforme o tipo de abatimento escolhido
+  const lance = calcularLanceSeAtivo(modalidade, lancePercent, {
+    credito: creditValue,
+    taxaTotal,
+    prazo: months,
+    parcelasPagas: contemplationMonth,
+    incc: incc ?? 5,
+    base: normalizarLanceBase(lanceBase),
+    abatimento: normalizarLanceAbatimento(lanceAbatimento),
+    parcelaInicialPaga: tipoReducao === 'meia-parcela'
+      ? calcularMeiaParcela(creditValue, taxaTotal, months, reducePercentage)
+      : calcularParcelaInicial(creditValue, months, taxaTotal, reducePercentage),
+  })
+
+  // Credit Contemplado (usando o INCC da simulação, já descontado o lance quando houver)
+  const creditContemplado = calculoCreditoContempladoPatrimonial(creditValue, contemplationMonth, incc ?? 5, lance?.valorLance ?? 0)
+
   // Aluguel inicial
   const aluguel = creditContemplado * (rentPercent / 100)
   
@@ -246,5 +264,6 @@ export function calculatePatrimonialLeverage(
     desembolso,
     parcelaPosContemplacaoAjustada: parcelaPosContemplacaoInicial,
     amortizacaoAjustada,
+    lance,
   }
 }

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 
 export const COOKIE_NAME = 'reobote_session'
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
 
 function normalizeSecret(secret: string | undefined): string | null {
   if (!secret) return null
@@ -57,7 +58,8 @@ function decodePayload<T extends object>(b64url: string): T {
 export async function createSessionToken(data: object): Promise<string> {
   const secret = getSessionSecret()
   if (!secret) throw new Error('SESSION_SECRET não configurado')
-  const payloadJson = JSON.stringify(data)
+  const now = Math.floor(Date.now() / 1000)
+  const payloadJson = JSON.stringify({ ...data, iat: now, exp: now + SESSION_MAX_AGE_SECONDS })
   const payload = base64UrlEncode(payloadJson)
   const sig = createHmac('sha256', secret).update(payload).digest('hex')
   return `${payload}.${sig}`
@@ -83,7 +85,10 @@ export async function verifySessionToken(token: string): Promise<Record<string, 
       return null
     }
     
-    return decodePayload(payload) as Record<string, unknown>
+    const data = decodePayload<Record<string, unknown>>(payload)
+    if (typeof data.exp !== 'number') return null
+    if (data.exp < Math.floor(Date.now() / 1000)) return null
+    return data
   } catch {
     return null
   }

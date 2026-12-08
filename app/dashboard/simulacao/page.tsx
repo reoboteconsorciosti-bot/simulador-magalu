@@ -6,6 +6,7 @@ import { useAuthStore, useSimulationStore, useSharedSimulationStore } from '@/li
 import { calculateSimulation, formatCurrency } from '@/lib/calculations'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -40,6 +41,9 @@ export default function SimulacaoPage() {
     reducePercentage,
     tipoReducao,
     modalidade,
+    lancePercent,
+    lanceBase,
+    lanceAbatimento,
     isLoading,
     setSharedField,
     clearSharedFields
@@ -341,7 +345,7 @@ export default function SimulacaoPage() {
               </Select>
             </div>
 
-            {/* <div className="space-y-2">
+            <div className="space-y-2">
               <Label htmlFor="modalidade">Modalidade</Label>
               <Select
                 key={`modalidade-${clearKey}`}
@@ -353,10 +357,59 @@ export default function SimulacaoPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="sorteio">Sorteio</SelectItem>
-                  <SelectItem value="lance-embutido">Lance embutido</SelectItem>
+                  <SelectItem value="lance-embutido">Lance</SelectItem>
                 </SelectContent>
               </Select>
-            </div> */}
+            </div>
+
+            {modalidade === 'lance-embutido' ? (
+              <div className="space-y-4 rounded-lg border border-border p-4">
+                <div className="space-y-2">
+                  <Label htmlFor="lancePercent">Percentual do lance (%)</Label>
+                  <NumericFormat
+                    key={`lancePercent-${clearKey}`}
+                    id="lancePercent"
+                    customInput={Input}
+                    value={lancePercent}
+                    onValueChange={(values) => setSharedField('lancePercent', values.floatValue ?? null)}
+                    decimalSeparator=","
+                    suffix="%"
+                    decimalScale={2}
+                    allowNegative={false}
+                    placeholder="30,0%"
+                    className="h-11 text-lg md:text-lg font-bold"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Base do lance</Label>
+                  <ToggleGroup
+                    className="w-fit gap-1 rounded-lg bg-muted p-1"
+                    type="single"
+                    variant="outline"
+                    value={lanceBase}
+                    onValueChange={(value) => value && setSharedField('lanceBase', value)}
+                  >
+                    <ToggleGroupItem value="credito" className="h-8 flex-none rounded-md px-4 text-sm font-semibold text-muted-foreground data-[state=on]:bg-blue-600 data-[state=on]:text-white data-[state=on]:shadow-sm">Crédito</ToggleGroupItem>
+                    <ToggleGroupItem value="credito-taxa" className="h-8 flex-none rounded-md px-4 text-sm font-semibold text-muted-foreground data-[state=on]:bg-blue-600 data-[state=on]:text-white data-[state=on]:shadow-sm">Crédito + taxa</ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Abater no</Label>
+                  <ToggleGroup
+                    className="w-fit gap-1 rounded-lg bg-muted p-1"
+                    type="single"
+                    variant="outline"
+                    value={lanceAbatimento}
+                    onValueChange={(value) => value && setSharedField('lanceAbatimento', value)}
+                  >
+                    <ToggleGroupItem value="prazo" className="h-8 flex-none rounded-md px-4 text-sm font-semibold text-muted-foreground data-[state=on]:bg-blue-600 data-[state=on]:text-white data-[state=on]:shadow-sm">Prazo</ToggleGroupItem>
+                    <ToggleGroupItem value="parcela" className="h-8 flex-none rounded-md px-4 text-sm font-semibold text-muted-foreground data-[state=on]:bg-blue-600 data-[state=on]:text-white data-[state=on]:shadow-sm">Parcela</ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="sellerName">Reduzir Parcela (%)</Label>

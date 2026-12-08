@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { NumericFormat } from 'react-number-format'
-import { calculatePatrimonialLeverage, calculateSimulation, calculoCreditoContempladoPatrimonial, formatCurrency } from '@/lib/calculations/index'
+import { calculatePatrimonialLeverage, calculateSimulation, formatCurrency } from '@/lib/calculations/index'
 import { useSharedSimulationStore } from '@/lib/store'
 
 export default function AlavancagemPatrimonialPage() {
@@ -14,6 +14,10 @@ export default function AlavancagemPatrimonialPage() {
     incc,
     tipoReducao,
     reducePercentage,
+    modalidade: modalidadeSimulacao,
+    lancePercent,
+    lanceBase,
+    lanceAbatimento,
     setSharedField
   } = useSharedSimulationStore()
 
@@ -22,6 +26,11 @@ export default function AlavancagemPatrimonialPage() {
   const [rentIgpPercent, setRentIgpPercent] = useState<number | undefined>(5)
   const [aplicacaoMensal, setAplicacaoMensal] = useState<number | undefined>(1)
   const [selectedImovel, setSelectedImovel] = useState<string>('casa')
+  // Modalidade desta página acompanha a da Nova Simulação, mas pode ser trocada só aqui
+  const [modalidade, setModalidade] = useState<string>(modalidadeSimulacao)
+  useEffect(() => {
+    setModalidade(modalidadeSimulacao)
+  }, [modalidadeSimulacao])
 
   const results = useMemo(() => {
     if (creditValue != null && creditValue > 0 &&
@@ -40,11 +49,15 @@ export default function AlavancagemPatrimonialPage() {
         contemplationMonth,
         incc: incc ?? 5,
         tipoReducao,
-        reducePercentage
+        reducePercentage,
+        modalidade,
+        lancePercent,
+        lanceBase,
+        lanceAbatimento
       })
     }
     return null
-  }, [creditValue, months, rentPercent, correctionIncc, rentIgpPercent, taxaTotal, contemplationMonth, incc, tipoReducao, reducePercentage])
+  }, [creditValue, months, rentPercent, correctionIncc, rentIgpPercent, taxaTotal, contemplationMonth, incc, tipoReducao, reducePercentage, modalidade, lancePercent, lanceBase, lanceAbatimento])
 
   const simulationResults = useMemo(() => {
     if (
@@ -69,18 +82,6 @@ export default function AlavancagemPatrimonialPage() {
     return null
   }, [creditValue, months, contemplationMonth, taxaTotal, correctionIncc, tipoReducao, reducePercentage])
 
-  const creditoPatrimonial = useMemo(() => {
-    if (
-      creditValue != null &&
-      creditValue > 0 &&
-      contemplationMonth != null &&
-      incc != null
-    ) {
-      return calculoCreditoContempladoPatrimonial(creditValue, contemplationMonth, incc)
-    }
-    return null
-  }, [creditValue, contemplationMonth, incc])
-
   const syncPatSlider = (value: string) => {
     setSharedField('contemplationMonth', parseFloat(value))
   }
@@ -91,9 +92,13 @@ export default function AlavancagemPatrimonialPage() {
 
   const totalPagoConsorcio = results?.totalPagoConsorcio || 0
   const alugueisRecebidos = results?.alugueisRecebidos || 0
-  const creditoContemplado = creditoPatrimonial ?? results?.creditContemplado ?? 0
-  const prazoRestante = months && contemplationMonth ? Math.max(0, months - contemplationMonth) : 0
-  const parcelaPosContemplacao = results?.parcelaPosContemplacaoAjustada ?? simulationResults?.finalPaymentAfterContemplation ?? 0
+  const creditoContemplado = results?.creditContemplado ?? 0
+  const prazoRestante = months && contemplationMonth ? Math.max(0, months - contemplationMonth) : 240
+  const parcelaPosOriginal = results?.parcelaPosContemplacaoAjustada ?? simulationResults?.finalPaymentAfterContemplation ?? 0
+  const lance = results?.lance
+  // Lance: abater na parcela muda só a parcela; abater no prazo muda só o prazo (parcela igual à sem lance)
+  const parcelaPosContemplacao = lance?.abatimento === 'parcela' ? lance.novaParcela : parcelaPosOriginal
+  const prazoRestanteExibido = lance ? lance.novoPrazoRestante : prazoRestante
   const valorAtualizadoImovel = results?.valorImovelCorrigido ?? 0
   const aluguelInicial = results?.aluguel ?? 0
   const sobrasOuDesembolso = aluguelInicial - parcelaPosContemplacao
@@ -156,9 +161,14 @@ export default function AlavancagemPatrimonialPage() {
             {/* Modalidade */}
             <div>
               <label className="block text-sm font-bold text-muted-foreground mb-2">Modalidade</label>
-              <div className="w-full bg-background border border-border rounded-lg px-3 py-3 text-xl font-bold text-foreground">
-                Sorteio
-              </div>
+              <select
+                value={modalidade}
+                onChange={(e) => setModalidade(e.target.value)}
+                className="w-full bg-background border border-border rounded-lg px-3 py-3 text-xl font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
+              >
+                <option value="sorteio">Sorteio</option>
+                <option value="lance-embutido">Lance</option>
+              </select>
             </div>
 
             {/* Mês Contemplação */}
@@ -311,7 +321,7 @@ export default function AlavancagemPatrimonialPage() {
                   <div className="bg-white rounded-2xl py-5 px-4 shadow-sm flex flex-col justify-center min-h-[112px]">
                     <span className="text-[13px] font-extrabold text-slate-400 uppercase tracking-wider">PRAZO RES.T</span>
                     <div className="text-3xl font-black text-slate-900 tracking-tight leading-tight mt-0.5">
-                      {prazoRestante} meses
+                      {prazoRestanteExibido} meses
                     </div>
                   </div>
 

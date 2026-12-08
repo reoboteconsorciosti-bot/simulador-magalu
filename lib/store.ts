@@ -15,6 +15,9 @@ interface SharedSimulationState {
   reducePercentage: number | null
   tipoReducao: string
   modalidade: string
+  lancePercent: number | null
+  lanceBase: string
+  lanceAbatimento: string
   isLoading: boolean
   setSharedField: <K extends keyof SharedSimulationState>(key: K, value: SharedSimulationState[K]) => void
   clearSharedFields: () => void
@@ -151,6 +154,9 @@ export const useSharedSimulationStore = create<SharedSimulationState>()(
     reducePercentage: 50,
     tipoReducao: 'meia-parcela',
     modalidade: 'sorteio',
+    lancePercent: 30,
+    lanceBase: 'credito',
+    lanceAbatimento: 'prazo',
     isLoading: false,
     setSharedField: (key, value) => {
       // Campos numéricos aceitam `null` enquanto o usuário está digitando/apagando
@@ -166,6 +172,7 @@ export const useSharedSimulationStore = create<SharedSimulationState>()(
         'lanceEmbutido',
         'taxaTotal',
         'reducePercentage',
+        'lancePercent',
       ])
       let safeValue: number | string | null = value as number | string | null
       if (NUMERIC_FIELDS.has(key as string) && value !== null && value !== undefined && value !== '') {
@@ -187,6 +194,9 @@ export const useSharedSimulationStore = create<SharedSimulationState>()(
         reducePercentage: 50,
         tipoReducao: 'meia-parcela',
         modalidade: 'sorteio',
+        lancePercent: 30,
+        lanceBase: 'credito',
+        lanceAbatimento: 'prazo',
         isLoading: false,
       })
     },

@@ -1,3 +1,5 @@
+import type { LanceResultado } from './calculations/lance'
+
 export type UserRole = string
 
 export interface User {
@@ -47,6 +49,10 @@ export interface SimulationInput {
   taxaTotal: number
   tipoReducao?: string
   reducePercentage?: number | null
+  modalidade?: string
+  lancePercent?: number | null
+  lanceBase?: string | null
+  lanceAbatimento?: string | null
 }
 
 export interface SimulationResult {
@@ -61,6 +67,7 @@ export interface SimulationResult {
   contemplationMonth: number
   parcelaPosContemplacaoAjustada: number
   amortizacaoAjustada: number[]
+  lance?: LanceResultado
 }
 
 export interface LeverageFinancialInput {
@@ -76,6 +83,10 @@ export interface LeverageFinancialInput {
   contemplationMonth?: number | null; // Novo campo para mês de contemplação
   tipoReducao?: string; // Modalidade: "fundo-comum" ou "meia-parcela"
   reducePercentage?: number | null; // % de redução da parcela na modalidade "Redução de Parcela"
+  modalidade?: string; // "sorteio" ou "lance-embutido"
+  lancePercent?: number | null; // % do lance, usado quando modalidade === "lance-embutido"
+  lanceBase?: string | null; // "credito" ou "credito-taxa": sobre o que o % do lance incide
+  lanceAbatimento?: string | null; // "parcela" ou "prazo"
 }
 
 export interface LeverageFinancialResult {
@@ -91,6 +102,8 @@ export interface LeverageFinancialResult {
   parcelaPosContemplacao?: number; // Novo campo: parcela pós contemplação
   aluguel?: number; // Novo campo: valor do aluguel
   lucroAluguelParcela?: number; // Novo campo: lucro aluguel - parcela
+  lance?: LanceResultado; // Resultado completo do lance (prazo/parcela)
+  creditValueViaLance?: number; // Crédito original calculado a partir do desconto do lance (só quando modalidade === "lance-embutido")
 }
 
 export interface LeveragePatrimonialInput {
@@ -106,6 +119,10 @@ export interface LeveragePatrimonialInput {
   incc?: number;
   tipoReducao?: string; // Modalidade: "fundo-comum" ou "meia-parcela"
   reducePercentage?: number | null; // % de redução da parcela na modalidade "Redução de Parcela"
+  modalidade?: string;
+  lancePercent?: number | null;
+  lanceBase?: string | null;
+  lanceAbatimento?: string | null;
 }
 
 export interface AmortizationRow {
@@ -128,6 +145,7 @@ export interface LeveragePatrimonialResult {
   desembolso: number;
   parcelaPosContemplacaoAjustada: number;
   amortizacaoAjustada: number[];
+  lance?: LanceResultado;
 }
 
 export interface PrevidenciaAplicadaInput {

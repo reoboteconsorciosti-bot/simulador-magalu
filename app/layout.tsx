@@ -1,8 +1,13 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from '@/components/theme-provider'
 import { VercelAnalytics } from '@/components/VercelAnalytics'
+import { PwaRegister } from '@/components/pwa-register'
 import './globals.css'
+
+export const viewport: Viewport = {
+  themeColor: '#17212d',
+}
 
 export const metadata: Metadata = {
   title: 'Reobote Consórcios - Simulador Magalu',
@@ -24,6 +29,7 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
           {children}
           <Toaster />
+          <PwaRegister />
           {process.env.NODE_ENV === 'production' && <VercelAnalytics />}
         </ThemeProvider>
       </body>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { NumericFormat } from 'react-number-format'
 import { calcularTotalInvestidoCompleto, calculatePatrimonialLeverage, calculatePrevidenciaAplicada, calculateSimulation, formatCurrency } from '@/lib/calculations/index'
 import { Input } from '@/components/ui/input'
@@ -11,31 +11,40 @@ import { useSharedSimulationStore } from '@/lib/store'
 import { Calculator, CheckCircle2, DollarSign, HandCoins, RefreshCw } from 'lucide-react'
 
 export default function AposentadoriaPage() {
-  const { 
-    creditValue, 
+  const {
+    creditValue,
     months,
     incc,
     taxaTotal,
     contemplationMonth,
     tipoReducao,
+    modalidade: modalidadeSimulacao,
     reducePercentage,
+    lancePercent,
+    lanceBase,
+    lanceAbatimento,
     setSharedField
   } = useSharedSimulationStore()
-  
+
   const [application, setApplication] = useState<number | undefined>(0.9)
+  // Modalidade desta página acompanha a da Nova Simulação, mas pode ser trocada só aqui
+  const [modalidade, setModalidade] = useState<string>(modalidadeSimulacao)
+  useEffect(() => {
+    setModalidade(modalidadeSimulacao)
+  }, [modalidadeSimulacao])
 
   const currentMonth = contemplationMonth
 
   // Calcula os resultados da simulação principal para pegar finalPaymentAfterContemplation
   const simulationResults = useMemo(() => {
-    const isValid = 
-      creditValue != null && creditValue > 0 && 
+    const isValid =
+      creditValue != null && creditValue > 0 &&
       months != null && months > 0 &&
       taxaTotal != null
-    
+
     if (isValid) {
       return calculateSimulation({
-        clientName: '',   
+        clientName: '',
         creditValue,
         months,
         contemplationMonth: contemplationMonth ?? undefined,
@@ -71,11 +80,14 @@ export default function AposentadoriaPage() {
         incc: incc ?? 5,
         tipoReducao,
         reducePercentage,
+        modalidade,
+        lancePercent,
+        lanceBase,
+        lanceAbatimento,
       })
     }
     return null
-  }, [creditValue, months, taxaTotal, contemplationMonth, incc, tipoReducao, reducePercentage])
-
+  }, [creditValue, months, taxaTotal, contemplationMonth, incc, tipoReducao, reducePercentage, modalidade, lancePercent, lanceBase, lanceAbatimento])
   // Total investido completo (tudo pago no plano: meia parcela + parcela cheia + "o que faltou", com INCC)
   const totalInvestidoCompleto = useMemo(() => {
     const isValid =
@@ -100,11 +112,11 @@ export default function AposentadoriaPage() {
   }, [creditValue, months, currentMonth, incc, taxaTotal, tipoReducao, reducePercentage])
 
   const results = useMemo(() => {
-    if (creditValue != null && creditValue > 0 && 
-        application != null && 
-        months != null && months > 0 && 
-        incc != null && 
-        currentMonth != null) {
+    if (creditValue != null && creditValue > 0 &&
+      application != null &&
+      months != null && months > 0 &&
+      incc != null &&
+      currentMonth != null) {
       return calculatePrevidenciaAplicada({
         creditValue,
         modality: 'Sorteio',
@@ -117,6 +129,11 @@ export default function AposentadoriaPage() {
     return null
   }, [creditValue, application, months, incc, currentMonth])
 
+  // Crédito contemplado: mesmo cálculo da Alavancagem Patrimonial (já desconta o lance quando a modalidade é Lance)
+  const creditoContemplado = patrimonialResults?.lance
+    ? patrimonialResults.creditContemplado
+    : results?.creditContemplado ?? 0
+
   const syncApSlider = (value: string) => {
     setSharedField('contemplationMonth', parseFloat(value))
   }
@@ -128,7 +145,7 @@ export default function AposentadoriaPage() {
   return (
     <div className="min-h-screen bg-background text-foreground p-4 md:px-8 py-6 w-full max-w-full overflow-x-hidden">
       <main className="w-full space-y-6 max-w-full">
-        
+
         {/* Título da Página */}
         <div className="space-y-1">
           <h2 className="text-2xl font-extrabold text-foreground tracking-tight">Simulação de Valorização para Aposentadoria</h2>
@@ -139,7 +156,7 @@ export default function AposentadoriaPage() {
         <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground block mb-4">DADOS DA OPERAÇÃO (ALTERE OS VALORES PARA SIMULAR)</span>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            
+
             {/* Crédito Original */}
             <div>
               <label className="block text-xs font-bold text-muted-foreground mb-1.5">Crédito Original</label>
@@ -173,9 +190,14 @@ export default function AposentadoriaPage() {
             {/* Modalidade */}
             <div>
               <label className="block text-xs font-bold text-muted-foreground mb-1.5">Modalidade</label>
-              <div className="w-full bg-background border border-border rounded-lg px-4 py-2.5 text-xl font-bold text-foreground">
-                Sorteio
-              </div>
+              <select
+                value={modalidade}
+                onChange={(e) => setModalidade(e.target.value)}
+                className="w-full bg-background border border-border rounded-lg px-4 py-2.5 text-xl font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
+              >
+                <option value="sorteio">Sorteio</option>
+                <option value="lance-embutido">Lance</option>
+              </select>
             </div>
 
             {/* Mês Contemplação */}
@@ -208,14 +230,14 @@ export default function AposentadoriaPage() {
               {/* Custom slider track */}
               <div className="w-full h-1.5 bg-muted rounded-lg relative">
                 {/* Filled portion */}
-                <div 
+                <div
                   className="absolute h-full bg-[#f59e0b] rounded-lg transition-all duration-300 ease-out"
                   style={{ width: `${((contemplationMonth || 1) / (months || 220)) * 100}%` }}
                 />
 
                 {/* Custom thumb with number */}
-                <div 
-                  className="absolute top-1/2 transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center transition-all duration-300 ease-out z-10" 
+                <div
+                  className="absolute top-1/2 transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center transition-all duration-300 ease-out z-10"
                   style={{ left: `${((contemplationMonth || 1) / (months || 220)) * 100}%` }}
                 >
                   <div className="relative w-10 h-10 rounded-full flex items-center justify-center shadow-md border-2 border-[#f59e0b]">
@@ -226,12 +248,12 @@ export default function AposentadoriaPage() {
               </div>
 
               {/* Hidden range input for interaction */}
-              <input 
-                type="range" 
-                min="1" 
-                max={months || 220} 
-                value={contemplationMonth || 1} 
-                onInput={(e: React.InputEvent<HTMLInputElement>) => syncApInput((e.target as HTMLInputElement).value)} 
+              <input
+                type="range"
+                min="1"
+                max={months || 220}
+                value={contemplationMonth || 1}
+                onInput={(e: React.InputEvent<HTMLInputElement>) => syncApInput((e.target as HTMLInputElement).value)}
                 className="absolute top-0 left-0 w-full h-full opacity-0 cursor-pointer z-20"
               />
 
@@ -247,12 +269,12 @@ export default function AposentadoriaPage() {
 
           {/* Grid de Cartões */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            
+
             {/* Crédito Contemplado */}
             <div className="border-[2px] border-primary rounded-xl p-5 flex justify-between items-center bg-card shadow-sm hover:shadow-md transition-all font-sans">
               <div className="space-y-1">
                 <span className="text-[9px] font-extrabold text-muted-foreground uppercase tracking-widest">CRÉDITO CONTEMPLADO</span>
-                <div className="text-3xl md:text-4xl font-black text-foreground">{formatCurrency(results?.creditContemplado ?? 0)}</div>
+                <div className="text-3xl md:text-4xl font-black text-foreground">{formatCurrency(creditoContemplado)}</div>
               </div>
               <div className="w-12 h-12 shrink-0 text-primary bg-primary/10 rounded-full border border-primary/20 flex items-center justify-center">
                 <CheckCircle2 className="w-7 h-7" strokeWidth={2.4} />
