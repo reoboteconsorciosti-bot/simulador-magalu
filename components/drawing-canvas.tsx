@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { X, Trash2, Highlighter, SlidersHorizontal } from 'lucide-react'
+import { X, Trash2, Highlighter, SlidersHorizontal, FileText, Download, Eraser } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DrawingPaper } from '@/components/drawing-paper'
+import { downloadPaperPdf, type PaperStroke } from '@/lib/paper-render'
 
 type DrawPoint = {
   x: number
@@ -118,11 +120,32 @@ export function DrawingCanvas() {
   const [isHighlighter, setIsHighlighter] = useState(false)
   const [isToolbarOpen, setIsToolbarOpen] = useState(false)
 
+  // Papel em branco por cima da tela (logo, rodapé e riscos próprios, com PDF).
+  const [isPaperOpen, setIsPaperOpen] = useState(false)
+  const [paperStrokes, setPaperStrokes] = useState<PaperStroke[]>([])
+  const [paperEraser, setPaperEraser] = useState(false)
+  const [isSavingPaper, setIsSavingPaper] = useState(false)
+
   useEffect(() => { setIsClient(true) }, [])
 
   useEffect(() => {
-    if (!isOpen) setIsToolbarOpen(false)
+    if (!isOpen) {
+      setIsToolbarOpen(false)
+      setIsPaperOpen(false)
+    }
   }, [isOpen])
+
+  const savePaper = async () => {
+    if (isSavingPaper) return
+    setIsSavingPaper(true)
+    try {
+      await downloadPaperPdf(paperStrokes, { width: window.innerWidth, height: window.innerHeight })
+    } catch {
+      window.alert('Não foi possível gerar o PDF do papel.')
+    } finally {
+      setIsSavingPaper(false)
+    }
+  }
 
   useEffect(() => {
     if (isClient) {
@@ -305,6 +328,10 @@ export function DrawingCanvas() {
   }
 
   const clearCanvas = () => {
+    if (isPaperOpen) {
+      setPaperStrokes([])
+      return
+    }
     setStrokes([])
     const canvas = canvasRef.current
     const ctx = getContext()
@@ -317,6 +344,17 @@ export function DrawingCanvas() {
 
   return (
     <>
+      {/* Papel em branco: sempre montado (os riscos ficam guardados), só aparece aberto. */}
+      <DrawingPaper
+        open={isOpen && isPaperOpen}
+        strokes={paperStrokes}
+        onChange={setPaperStrokes}
+        color={strokeColor}
+        width={strokeWidth}
+        isHighlighter={isHighlighter}
+        eraser={paperEraser}
+      />
+
       {/* Canvas overlay */}
       {isOpen && (
         <>
@@ -363,7 +401,7 @@ export function DrawingCanvas() {
                 <button
                   key={color}
                   type="button"
-                  onClick={() => setStrokeColor(color)}
+                  onClick={() => { setStrokeColor(color); setPaperEraser(false) }}
                   className={cn(
                     'w-5 h-5 rounded-full',
                     'border-2 transition-all duration-150 hover:scale-125 active:scale-90',
@@ -384,7 +422,7 @@ export function DrawingCanvas() {
                 <button
                   key={w.value}
                   type="button"
-                  onClick={() => { setStrokeWidth(w.value); setIsHighlighter(false) }}
+                  onClick={() => { setStrokeWidth(w.value); setIsHighlighter(false); setPaperEraser(false) }}
                   className={cn(
                     'w-10 h-7 rounded-md flex items-center justify-center',
                     'transition-all duration-150 active:scale-90',
@@ -411,7 +449,7 @@ export function DrawingCanvas() {
             {/* Marcador */}
             <button
               type="button"
-              onClick={() => setIsHighlighter(prev => !prev)}
+              onClick={() => { setIsHighlighter(prev => !prev); setPaperEraser(false) }}
               title="Marcador de texto"
               className={cn(
                 'w-10 h-7 rounded-md flex items-center justify-center',
@@ -429,11 +467,83 @@ export function DrawingCanvas() {
               )} />
             </button>
 
+            {/* Borracha: só no papel (apaga o risco inteiro que for tocado) */}
+            {isPaperOpen && (
+              <button
+                type="button"
+                onClick={() => setPaperEraser(prev => !prev)}
+                title="Borracha (apaga o risco tocado)"
+                className={cn(
+                  'w-10 h-7 rounded-md flex items-center justify-center',
+                  'transition-all duration-150 active:scale-90',
+                  paperEraser
+                    ? 'bg-rose-100 dark:bg-rose-900/40 ring-1 ring-rose-400/70 dark:ring-rose-500/60'
+                    : 'hover:bg-slate-100 dark:hover:bg-slate-800',
+                )}
+              >
+                <Eraser className={cn(
+                  'w-3.5 h-3.5 transition-colors',
+                  paperEraser
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-slate-400 dark:text-slate-500',
+                )} />
+              </button>
+            )}
+
           </div>
         </div>
 
         {/* Botões de ação */}
         <div className="flex items-center gap-2">
+
+          {/* Baixar o papel em PDF (só com o papel aberto) */}
+          <div className={cn(
+            'transition-all duration-300 ease-out',
+            isOpen && isPaperOpen ? 'opacity-100 translate-x-0 pointer-events-auto' : 'opacity-0 translate-x-3 pointer-events-none hidden',
+          )}>
+            <button
+              type="button"
+              onClick={savePaper}
+              disabled={isSavingPaper}
+              title="Baixar o papel riscado em PDF"
+              className={cn(
+                'flex items-center gap-1.5 h-10 px-3.5 rounded-full',
+                'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md',
+                'border border-slate-200 dark:border-slate-700',
+                'shadow-md shadow-black/8 dark:shadow-black/30',
+                'text-sm font-medium text-slate-600 dark:text-slate-300',
+                'hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-200 dark:hover:border-blue-800',
+                'transition-all duration-200 active:scale-95 disabled:opacity-60',
+              )}
+            >
+              <Download className="h-3.5 w-3.5" />
+              Baixar PDF
+            </button>
+          </div>
+
+          {/* Papel em branco */}
+          <div className={cn(
+            'transition-all duration-300 ease-out',
+            isOpen ? 'opacity-100 translate-x-0 pointer-events-auto' : 'opacity-0 translate-x-3 pointer-events-none',
+          )}>
+            <button
+              type="button"
+              onClick={() => setIsPaperOpen(prev => !prev)}
+              aria-pressed={isPaperOpen}
+              title={isPaperOpen ? 'Voltar à tela' : 'Papel em branco para escrever'}
+              className={cn(
+                'flex items-center gap-1.5 h-10 px-3.5 rounded-full',
+                'backdrop-blur-md border shadow-md shadow-black/8 dark:shadow-black/30',
+                'text-sm font-medium transition-all duration-200 active:scale-95',
+                isPaperOpen
+                  ? 'bg-slate-900 dark:bg-white border-slate-900 dark:border-white text-white dark:text-slate-900'
+                  : 'bg-white/95 dark:bg-slate-900/95 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100',
+              )}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Papel
+            </button>
+          </div>
 
           {/* Limpar tudo */}
           <div className={cn(
