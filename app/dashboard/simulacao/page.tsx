@@ -312,23 +312,6 @@ export default function SimulacaoPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="taxaTotal">Taxa Total (%)</Label>
-              <NumericFormat
-                key={`taxaTotal-${clearKey}`}
-                id="taxaTotal"
-                customInput={Input}
-                value={taxaTotal}
-                onValueChange={(values) => setSharedField('taxaTotal', values.floatValue ?? null)}
-                decimalSeparator=","
-                suffix="%"
-                decimalScale={2}
-                allowNegative={false}
-                placeholder="0,00%"
-                className="h-11 text-lg md:text-lg font-bold"
-              />
-            </div>
-
-            <div className="space-y-2">
               <Label htmlFor="tipoReducao">Redução sobre</Label>
               <Select
                 key={`tipoReducao-${clearKey}`}
@@ -427,6 +410,24 @@ export default function SimulacaoPage() {
                 className="h-11 text-lg md:text-lg font-bold"
               />
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="taxaTotal">Taxa Total (%)</Label>
+              <NumericFormat
+                key={`taxaTotal-${clearKey}`}
+                id="taxaTotal"
+                customInput={Input}
+                value={taxaTotal}
+                onValueChange={(values) => setSharedField('taxaTotal', values.floatValue ?? null)}
+                decimalSeparator=","
+                suffix="%"
+                decimalScale={2}
+                allowNegative={false}
+                placeholder="0,00%"
+                className="h-11 text-lg md:text-lg font-bold"
+              />
+            </div>
+
             {/* Seller Info */}
 
             {/* Action Buttons */}
